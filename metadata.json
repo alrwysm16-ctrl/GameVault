@@ -1,0 +1,6 @@
+{
+  "name": "GameVault",
+  "description": "Personal offline-first game library with playtime tracking, stats, XP achievements, daily challenges, and Gemini AI assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

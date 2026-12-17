@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "VaultSummary": {
+      "title": "VaultSummary",
+      "description": "User profile and vault summary backed up manually to Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "playerName": { "type": "string" },
+        "playerTitle": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "totalXp": { "type": "integer" },
+        "weeklyGoalMinutes": { "type": "integer" },
+        "gamesCount": { "type": "integer" },
+        "totalPlaytimeMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "playerName",
+        "playerTitle",
+        "avatarId",
+        "totalXp",
+        "weeklyGoalMinutes",
+        "gamesCount",
+        "totalPlaytimeMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudGame": {
+      "title": "CloudGame",
+      "description": "A user game entry synced to personal cloud backup.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "genre": { "type": "string" },
+        "platform": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["PLAYING", "COMPLETED", "BACKLOG", "DROPPED"]
+        },
+        "playtimeMinutes": { "type": "integer" },
+        "rating": { "type": "number" },
+        "favorite": { "type": "boolean" },
+        "sourceType": {
+          "type": "string",
+          "enum": ["LINK", "FILE", "APP"]
+        },
+        "sourceValue": { "type": "string" },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "tags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "genre",
+        "platform",
+        "status",
+        "playtimeMinutes",
+        "rating",
+        "favorite",
+        "sourceType",
+        "sourceValue",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/vault/{docId}": {
+      "schema": { "$ref": "#/entities/VaultSummary" },
+      "description": "Stores the signed-in user's synced GameVault profile summary."
+    },
+    "/users/{userId}/games/{gameId}": {
+      "schema": { "$ref": "#/entities/CloudGame" },
+      "description": "Stores the signed-in user's synced GameVault games."
+    }
+  }
+}

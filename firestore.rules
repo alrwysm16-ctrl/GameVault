@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidVaultSummary(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 60 &&
+        data.playerTitle is string && data.playerTitle.size() <= 60 &&
+        data.avatarId is string && data.avatarId.size() <= 60 &&
+        data.totalXp is int && data.totalXp >= 0 &&
+        data.weeklyGoalMinutes is int && data.weeklyGoalMinutes >= 30 && data.weeklyGoalMinutes <= 10080 &&
+        data.gamesCount is int && data.gamesCount >= 0 &&
+        data.totalPlaytimeMinutes is int && data.totalPlaytimeMinutes >= 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudGame(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 60 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 60 &&
+        data.status is string && data.status in ['PLAYING', 'COMPLETED', 'BACKLOG', 'DROPPED'] &&
+        data.playtimeMinutes is int && data.playtimeMinutes >= 0 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.favorite is bool &&
+        data.sourceType is string && data.sourceType in ['LINK', 'FILE', 'APP'] &&
+        data.sourceValue is string && data.sourceValue.size() <= 1000 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000)) &&
+        (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 1000)) &&
+        (!('tags' in data) || (data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string))) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/vault/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(docId) &&
+        incoming().keys().hasAll([
+          'userId', 'playerName', 'playerTitle', 'avatarId',
+          'totalXp', 'weeklyGoalMinutes', 'gamesCount', 'totalPlaytimeMinutes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'playerName', 'playerTitle', 'avatarId',
+          'totalXp', 'weeklyGoalMinutes', 'gamesCount', 'totalPlaytimeMinutes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidVaultSummary(incoming());
+      allow update: if isOwner(userId) && isValidId(docId) &&
+        isValidVaultSummary(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerName', 'playerTitle', 'avatarId',
+          'totalXp', 'weeklyGoalMinutes', 'gamesCount', 'totalPlaytimeMinutes',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    match /users/{userId}/games/{gameId} {
+      allow get: if isOwner(userId) && isValidId(gameId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(gameId) &&
+        incoming().keys().hasAll([
+          'userId', 'title', 'genre', 'platform', 'status',
+          'playtimeMinutes', 'rating', 'favorite', 'sourceType', 'sourceValue',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'genre', 'platform', 'status',
+          'playtimeMinutes', 'rating', 'favorite', 'sourceType', 'sourceValue',
+          'description', 'notes', 'coverUrl', 'tags', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidCloudGame(incoming());
+      allow update: if isOwner(userId) && isValidId(gameId) &&
+        isValidCloudGame(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'platform', 'status',
+          'playtimeMinutes', 'rating', 'favorite', 'sourceType', 'sourceValue',
+          'description', 'notes', 'coverUrl', 'tags', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(gameId);
+    }
+  }
+}
