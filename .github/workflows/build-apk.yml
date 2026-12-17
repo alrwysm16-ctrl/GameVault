@@ -20,16 +20,24 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK (accepts licenses)
-        uses: android-actions/setup-android@v3
+      # سبب الفشل السابق: إجراء setup-android يحاول تثبيت حزمة "tools" القديمة فينهار.
+      # الحل: نستخدم Android SDK الموجود أصلاً في الـ runner ونقبل التراخيص يدوياً.
+      - name: Accept Android SDK licenses
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n1)
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-37" "build-tools;36.0.0" || true
 
       # المشروع لا يحتوي gradlew ولا gradle-wrapper.jar، لذلك نثبّت Gradle نفسه
       - name: Set up Gradle 9.3.1
@@ -86,3 +94,13 @@ jobs:
           name: GameVault-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Upload build reports (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-reports
+          path: |
+            app/build/reports/
+            **/build/reports/problems/
+          if-no-files-found: ignore
